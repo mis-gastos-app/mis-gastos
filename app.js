@@ -605,3 +605,7 @@ ir(["gastos", "resumen", "ajustes"].includes(pedido) ? pedido : pedido === "deta
 if (pedido === "nuevo") editarItem(null, { nombre: "rappi" });
 if (DEMO) document.title = "Mis gastos (ejemplo)";
 actualizarTC();
+
+// Netlify (cuenta gratis) agrega su sello abajo a la derecha: se le deja espacio para que no tape la barra.
+new MutationObserver(() => document.body.classList.toggle("con-sello", !!document.getElementById("nl-badge-frame")))
+  .observe(document.body, { childList: true });

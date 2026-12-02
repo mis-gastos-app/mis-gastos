@@ -28,7 +28,9 @@ Nada de herramientas de pago. Sin Python (usar Node).
 - `?demo` en la dirección muestra datos inventados sin tocar los reales (`#inicio`, `#buscar`, `#nuevo`, `#gastos`,
   `#resumen`, `#detalle`, `#ajustes`).
 
-## Publicación (Netlify, cuenta de la dueña con Google)
-- Enlace: https://mis-gastos-vlt13.netlify.app (sitio vinculado en `.netlify/state.json`, ignorado por git).
-- Publicar solo los archivos de la app (no capturas, CLAUDE.md, servidor ni .claude): copiarlos a una carpeta temporal y
-  `netlify deploy --prod --no-build --dir <carpeta>` desde esta carpeta. Antes, subir `VERSION` en `sw.js`.
+## Publicación
+- **Principal: GitHub Pages** (usuario neutro `mis-gastos-app`, repo público `mis-gastos`, rama `main`, raíz):
+  https://mis-gastos-app.github.io/mis-gastos/ — para publicar: subir `VERSION` en `sw.js`, commit y `git push`
+  (GitHub CLI en `C:\Program Files\GitHub CLI\gh.exe`, ya autorizado). Tarda ~1 minuto en verse.
+- Copia anterior en Netlify (pone un sello en cuentas gratis): https://mis-gastos-vlt13.netlify.app
+  (`.netlify/state.json`, ignorado por git). Ya no se actualiza.

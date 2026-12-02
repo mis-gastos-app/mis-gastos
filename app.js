@@ -49,6 +49,8 @@ function datosDemo() {
 
 const cat = (id) => datos.categorias.find((c) => c.id === id) || { id, nombre: "Sin categoría", emoji: "❔", color: "#B8A79F" };
 const item = (id) => datos.items.find((i) => i.id === id);
+// Items borrados quedan «ocultos»: no salen en la app, pero los gastos ya anotados conservan su nombre.
+const activos = () => datos.items.filter((i) => !i.oculto);
 const chipItem = (it) => `<button class="chip ${it.id === reg.itemId ? "si" : ""}" data-item="${it.id}">${it.emoji} ${esc(it.nombre)}</button>`;
 
 // ───────── Fechas y dinero (dinero en céntimos) ─────────
@@ -121,11 +123,11 @@ function pintar() { ({ inicio: pintarInicio, gastos: pintarGastos, resumen: pint
 const reg = { itemId: null, monto: "", fecha: hoyISO(), busqueda: "", catAbierta: null, todas: false };
 
 function frecuentes() {
-  const usados = datos.items.filter((i) => i.usos > 0).sort((a, b) => b.usos - a.usos);
+  const usados = activos().filter((i) => i.usos > 0).sort((a, b) => b.usos - a.usos);
   const lista = usados.slice(0, 8);
   for (const n of DATOS_INICIALES.frecuentes) {
     if (lista.length >= 8) break;
-    const it = datos.items.find((i) => i.nombre === n);
+    const it = activos().find((i) => i.nombre === n);
     if (it && !lista.includes(it)) lista.push(it);
   }
   return lista;
@@ -139,7 +141,7 @@ function buscar(texto) {
   const q = normal(texto);
   if (!q) return [];
   const puntos = [];
-  for (const it of datos.items) {
+  for (const it of activos()) {
     const n = normal(it.nombre), c = normal(cat(it.categoriaId).nombre);
     let p = 0;
     if (n === q) p = 100; else if (n.startsWith(q)) p = 80; else if (n.split(" ").some((w) => w.startsWith(q))) p = 60;
@@ -174,7 +176,8 @@ function pintarInicio() {
 
     ${elegido ? `<div class="elegido"><span class="em">${elegido.emoji}</span><div><b>${esc(elegido.nombre)}</b>
       <small>${esc(cat(elegido.categoriaId).emoji + " " + cat(elegido.categoriaId).nombre)}</small></div>
-      <button class="quitar" data-quitar aria-label="Quitar">×</button></div>` : ""}
+      <button class="quitar" data-editar-item="${elegido.id}" aria-label="Editar o borrar" style="margin-left:auto;font-size:17px">✏️</button>
+      <button class="quitar" data-quitar aria-label="Quitar" style="margin-left:0">×</button></div>` : ""}
 
     <p class="etq">Lo que más usas</p>
     <div class="chips">${frecuentes().map(chipItem).join("")}</div>
@@ -183,9 +186,10 @@ function pintarInicio() {
     <div class="cats">${visibles.map((c) => `<button class="cat-b ${reg.catAbierta === c.id ? "si" : ""}" data-cat="${c.id}"><span class="em">${c.emoji}</span><span>${esc(c.nombre)}</span></button>`).join("")}</div>
     ${cats.length > 8 ? `<button class="ver-todas" data-todas>${reg.todas ? "Ver menos" : `Ver todas (${cats.length})`}</button>` : ""}
     ${abierta ? `<div class="panel-cat"><div class="chips">
-      ${datos.items.filter((i) => i.categoriaId === abierta.id).sort((a, b) => b.usos - a.usos)
+      ${activos().filter((i) => i.categoriaId === abierta.id).sort((a, b) => b.usos - a.usos)
         .map(chipItem).join("")}
-      <button class="chip mas" data-crear-en="${abierta.id}">+ Nuevo en ${esc(abierta.nombre)}</button></div></div>` : ""}
+      <button class="chip mas" data-crear-en="${abierta.id}">+ Nuevo en ${esc(abierta.nombre)}</button>
+      <button class="chip mas" data-editar-cat="${abierta.id}">✏️ Editar o borrar</button></div></div>` : ""}
 
     <div class="pantalla-monto"><span class="monto ${reg.monto ? "" : "vacio"}">${montoTxt}</span></div>
     <div class="fecha">Fecha <input type="date" id="fecha" value="${reg.fecha}" max="${hoyISO()}"></div>
@@ -230,6 +234,8 @@ $("#v-inicio").addEventListener("click", (e) => {
   if ("todas" in d) { reg.todas = !reg.todas; return pintarInicio(); }
   if (d.crear !== undefined) return editarItem(null, { nombre: d.crear });
   if (d.crearEn) return editarItem(null, { categoriaId: d.crearEn });
+  if (d.editarCat) return editarCategoria(d.editarCat);
+  if (d.editarItem) return editarItem(d.editarItem);
   if (d.k) return tecla(d.k);
   if ("guardar" in d) return guardarGasto();
 });
@@ -456,7 +462,7 @@ function pintarAjustes() {
 
     <h2>Categorías e items</h2>
     <p class="texto-ayuda">Toca una categoría para cambiar su nombre o emoji, y para editar sus items.</p>
-    <div class="lista-aj">${datos.categorias.map((c) => `<button class="fila" data-acat="${c.id}"><span class="em">${c.emoji}</span><span>${esc(c.nombre)}<small>${datos.items.filter((i) => i.categoriaId === c.id).length} items</small></span><span class="flecha">›</span></button>`).join("")}</div>
+    <div class="lista-aj">${datos.categorias.map((c) => `<button class="fila" data-acat="${c.id}"><span class="em">${c.emoji}</span><span>${esc(c.nombre)}<small>${activos().filter((i) => i.categoriaId === c.id).length} items</small></span><span class="flecha">›</span></button>`).join("")}</div>
     <button class="chip mas" id="a-nueva-cat" style="margin-top:4px">+ Nueva categoría</button>
 
     <h2>Copia de seguridad</h2>
@@ -523,14 +529,13 @@ function activarEmojis() {
 function editarItem(id, previo = {}) {
   const it = id ? item(id) : { nombre: previo.nombre ? previo.nombre[0].toUpperCase() + previo.nombre.slice(1) : "", emoji: "⭐", categoriaId: previo.categoriaId || reg.catAbierta || "" };
   let catSel = it.categoriaId;
-  const usado = id && datos.gastos.some((g) => g.itemId === id);
   abrirHoja(`<h2>${id ? "Editar item" : "Nuevo item"}</h2>
     <p class="etq">Nombre</p><input type="text" id="h-nom" value="${esc(it.nombre)}" placeholder="Rappi">
     <p class="etq">¿En qué categoría va?</p>
     <div class="chips" id="h-cats">${datos.categorias.map((c) => `<button type="button" class="chip ${c.id === catSel ? "si" : ""}" data-c="${c.id}">${c.emoji} ${esc(c.nombre)}</button>`).join("")}</div>
     <p class="etq">Emoji</p>${selectorEmoji(it.emoji)}
     <p class="error" id="h-err"></p>
-    <div class="acciones">${id ? `<button class="boton peligro" id="h-borrar">${usado ? "No se puede borrar" : "Borrar"}</button>` : `<button class="boton sec" id="h-no">Cancelar</button>`}<button class="boton" id="h-ok">${id ? "Guardar" : "Crear y elegir"}</button></div>`);
+    <div class="acciones">${id ? `<button class="boton peligro" id="h-borrar">Borrar</button>` : `<button class="boton sec" id="h-no">Cancelar</button>`}<button class="boton" id="h-ok">${id ? "Guardar" : "Crear y elegir"}</button></div>`);
   activarEmojis();
   $("#h-cats").onclick = (e) => {
     const b = e.target.closest("[data-c]"); if (!b) return;
@@ -542,22 +547,25 @@ function editarItem(id, previo = {}) {
     const nombre = $("#h-nom").value.trim(), emoji = $("#h-em").value.trim() || "⭐";
     if (!nombre) { $("#h-err").textContent = "Escribe un nombre."; return; }
     if (!catSel) { $("#h-err").textContent = "Elige una categoría."; return; }
-    const repetido = datos.items.find((x) => x.id !== id && normal(x.nombre) === normal(nombre));
+    const repetido = activos().find((x) => x.id !== id && normal(x.nombre) === normal(nombre));
     if (repetido) { $("#h-err").textContent = `Ya existe «${repetido.nombre}» en ${cat(repetido.categoriaId).nombre}.`; return; }
     if (id) Object.assign(it, { nombre, emoji, categoriaId: catSel });
     else { const n = { id: nuevoId(), nombre, emoji, categoriaId: catSel, usos: 0 }; datos.items.push(n); reg.itemId = n.id; reg.busqueda = ""; }
     guardarDatos(); cerrarHoja(); pintar();
   };
   if (id) $("#h-borrar").onclick = () => {
-    if (usado) { $("#h-err").textContent = "Tiene gastos anotados. Puedes cambiarle el nombre o la categoría."; return; }
-    if (!confirm(`¿Borrar «${it.nombre}»?`)) return;
-    datos.items = datos.items.filter((x) => x.id !== id); guardarDatos(); cerrarHoja(); pintar();
+
+    const n = datos.gastos.filter((g) => g.itemId === id).length;
+    if (!confirm(n ? `¿Borrar «${it.nombre}»? Ya no saldrá para elegir. Sus ${n} gasto${n === 1 ? "" : "s"} anotado${n === 1 ? "" : "s"} se mantienen en tu historial.` : `¿Borrar «${it.nombre}»?`)) return;
+    if (n) it.oculto = true; else datos.items = datos.items.filter((x) => x.id !== id);
+    if (reg.itemId === id) reg.itemId = null;
+    guardarDatos(); cerrarHoja(); pintar(); aviso(`«${it.nombre}» borrado`);
   };
 }
 
 function editarCategoria(id) {
   const c = id ? cat(id) : { nombre: "", emoji: "⭐" };
-  const items = id ? datos.items.filter((i) => i.categoriaId === id) : [];
+  const items = id ? activos().filter((i) => i.categoriaId === id) : [];
   abrirHoja(`<h2>${id ? `${c.emoji} ${esc(c.nombre)}` : "Nueva categoría"}</h2>
     <p class="etq">Nombre</p><input type="text" id="h-nom" value="${esc(c.nombre)}" placeholder="Mascotas">
     <p class="etq">Emoji</p>${selectorEmoji(c.emoji)}

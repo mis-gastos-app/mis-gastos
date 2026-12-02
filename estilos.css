@@ -27,7 +27,7 @@
 html, body { margin: 0; background: var(--fondo); color: var(--texto); font-family: var(--f-texto); font-size: 15px; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; }
-#app { max-width: 480px; margin: 0 auto; padding: calc(14px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom)); }
+#app { max-width: 480px; margin: 0 auto; padding: calc(26px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom)); }
 [hidden] { display: none !important; }
 
 .marca { font-family: var(--f-titulo); font-style: italic; font-weight: 600; font-size: 19px; letter-spacing: .01em; color: var(--rosa-fuerte); margin: 0; -webkit-font-smoothing: antialiased; }
@@ -158,3 +158,6 @@ h2 { font-size: 22px; margin: 22px 0 8px; }
 body.con-sello .barra { padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
 body.con-sello #app { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
 body.con-sello .aviso { bottom: calc(138px + env(safe-area-inset-bottom)); }
+
+/* Franja fija bajo la hora y la batería del iPhone: lo que se desliza pasa por debajo y no se ve borroso. */
+.tapa { position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: var(--fondo); z-index: 15; }

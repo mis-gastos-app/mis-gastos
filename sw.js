@@ -1,6 +1,6 @@
 // Guarda la app en el teléfono para que abra sin internet.
 // Al cambiar cualquier archivo de la app, subir el número de VERSION.
-const VERSION = "mis-gastos-v15";
+const VERSION = "mis-gastos-v16";
 const ARCHIVOS = ["./", "index.html", "estilos.css", "app.js", "datos.js", "manifest.webmanifest", "icono.svg", "icono-180.png", "icono-192.png", "icono-512.png"];
 
 self.addEventListener("install", (e) => {

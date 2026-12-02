@@ -153,3 +153,8 @@ h2 { font-size: 22px; margin: 22px 0 8px; }
 
 .aviso { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom)); background: var(--boton); color: var(--sobre-boton); padding: 10px 14px; border-radius: 14px; font-size: 14px; display: flex; gap: 14px; align-items: center; z-index: 30; max-width: calc(100% - 32px); }
 .aviso button { color: var(--rosa); font-weight: 600; }
+
+/* Espacio para el sello de Netlify (cuenta gratis): la barra queda encima del sello. */
+body.con-sello .barra { padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
+body.con-sello #app { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+body.con-sello .aviso { bottom: calc(138px + env(safe-area-inset-bottom)); }

@@ -28,5 +28,7 @@ Nada de herramientas de pago. Sin Python (usar Node).
 - `?demo` en la dirección muestra datos inventados sin tocar los reales (`#inicio`, `#buscar`, `#nuevo`, `#gastos`,
   `#resumen`, `#detalle`, `#ajustes`).
 
-## Pendiente
-- Publicarla con un enlace permanente para instalarla en el celular (no tiene GitHub; ver opciones con ella).
+## Publicación (Netlify, cuenta de la dueña con Google)
+- Enlace: https://mis-gastos-vlt13.netlify.app (sitio vinculado en `.netlify/state.json`, ignorado por git).
+- Publicar solo los archivos de la app (no capturas, CLAUDE.md, servidor ni .claude): copiarlos a una carpeta temporal y
+  `netlify deploy --prod --no-build --dir <carpeta>` desde esta carpeta. Antes, subir `VERSION` en `sw.js`.

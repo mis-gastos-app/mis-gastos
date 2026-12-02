@@ -57,6 +57,8 @@ const chipItem = (it) => `<button class="chip ${it.id === reg.itemId ? "si" : ""
 const hoyISO = () => { const d = new Date(); if (DEMO) d.setDate(20); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const claveMes = (iso) => iso.slice(0, 7);
 const mesActual = () => claveMes(hoyISO());
+const ayerISO = () => { const [a, m, d] = hoyISO().split("-").map(Number); const x = new Date(a, m - 1, d - 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
+const fechaCorta = (f) => new Date(f + "T12:00").toLocaleDateString("es-PE", { day: "numeric", month: "short" });
 const moverMes = (m, n) => { const [a, b] = m.split("-").map(Number); const d = new Date(a, b - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
 const nombreMes = (m, corto) => new Date(m + "-01T12:00").toLocaleDateString("es-PE", corto ? { month: "short" } : { month: "long" }).replace(".", "");
 const diasDelMes = (m) => { const [a, b] = m.split("-").map(Number); return new Date(a, b, 0).getDate(); };
@@ -192,7 +194,11 @@ function pintarInicio() {
       <button class="chip mas" data-editar-cat="${abierta.id}">✏️ Editar o borrar</button></div></div>` : ""}
 
     <div class="pantalla-monto"><span class="monto ${reg.monto ? "" : "vacio"}">${montoTxt}</span></div>
-    <div class="fecha">Fecha <input type="date" id="fecha" value="${reg.fecha}" max="${hoyISO()}"></div>
+    <div class="fecha ${reg.fecha === hoyISO() ? "" : "otro"}">
+      <button class="pil ${reg.fecha === hoyISO() ? "si" : ""}" data-dia="0">Hoy</button>
+      <button class="pil ${reg.fecha === ayerISO() ? "si" : ""}" data-dia="1">Ayer</button>
+      <label class="pil ${reg.fecha !== hoyISO() && reg.fecha !== ayerISO() ? "si" : ""}">📅 ${reg.fecha === hoyISO() || reg.fecha === ayerISO() ? "Otro día" : fechaCorta(reg.fecha)}
+        <input type="date" id="fecha" value="${reg.fecha}" max="${hoyISO()}"></label></div>
     <div class="teclado">${["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0"].map((k) => `<button class="tecla" data-k="${k}">${k}</button>`).join("")}
       <button class="tecla" data-k="borrar" aria-label="Borrar"><svg viewBox="0 0 24 24"><path d="M9 5h11v14H9l-6-7z"/><path d="M12 9l5 6M17 9l-5 6"/></svg></button></div>
     <button class="guardar" data-guardar>Guardar</button>
@@ -221,7 +227,10 @@ function pintarResultados() {
 
 $("#v-inicio").addEventListener("input", (e) => {
   if (e.target.id === "q") { reg.busqueda = e.target.value; pintarResultados(); }
-  if (e.target.id === "fecha") reg.fecha = e.target.value || hoyISO();
+});
+// En iPhone el calendario avisa con «change», no siempre con «input».
+$("#v-inicio").addEventListener("change", (e) => {
+  if (e.target.id === "fecha") { reg.fecha = e.target.value && e.target.value <= hoyISO() ? e.target.value : hoyISO(); pintarInicio(); }
 });
 $("#v-inicio").addEventListener("click", (e) => {
   const t = e.target.closest("button");
@@ -236,6 +245,7 @@ $("#v-inicio").addEventListener("click", (e) => {
   if (d.crearEn) return editarItem(null, { categoriaId: d.crearEn });
   if (d.editarCat) return editarCategoria(d.editarCat);
   if (d.editarItem) return editarItem(d.editarItem);
+  if (d.dia) { reg.fecha = d.dia === "1" ? ayerISO() : hoyISO(); return pintarInicio(); }
   if (d.k) return tecla(d.k);
   if ("guardar" in d) return guardarGasto();
 });
@@ -270,7 +280,7 @@ function guardarGasto() {
   guardarDatos();
   Object.assign(reg, { itemId: null, monto: "", busqueda: "", catAbierta: null });
   pintarInicio();
-  aviso(`Guardado: ${it.emoji} ${it.nombre} · ${soles(monto)}`, () => {
+  aviso(`Guardado: ${it.emoji} ${it.nombre} · ${soles(monto)}${g.fecha === hoyISO() ? "" : " · " + fechaCorta(g.fecha)}`, () => {
     datos.gastos = datos.gastos.filter((x) => x.id !== g.id);
     it.usos = Math.max(0, it.usos - 1);
     guardarDatos(); pintar();
@@ -289,6 +299,7 @@ function pintarGastos() {
   const porDia = {};
   for (const g of lista) (porDia[g.fecha] ||= []).push(g);
   $("#v-gastos").innerHTML = navMes(mesLista, "mes") +
+    (mesLista < mesActual() ? `<button class="agregar-mes" data-agregar>＋ Agregar un gasto de ${nombreMes(mesLista)}</button>` : "") +
     (lista.length ? `<div class="tarjeta" style="display:flex;justify-content:space-between"><span class="tenue">${lista.length} gasto${lista.length === 1 ? "" : "s"}</span><span class="monto">${soles(suma(lista))}</span></div>` +
       Object.entries(porDia).map(([f, gs]) => `<div class="dia"><span>${new Date(f + "T12:00").toLocaleDateString("es-PE", { weekday: "long", day: "numeric", month: "long" })}</span><span>${soles(suma(gs))}</span></div>` +
         gs.map((g) => { const it = item(g.itemId) || { emoji: "❔", nombre: "Item borrado" }; return `<button class="fila" data-gasto="${g.id}"><span class="em">${it.emoji}</span><span>${esc(it.nombre)}<small>${esc(cat(g.categoriaId).nombre)}</small></span><span class="monto">${soles(g.monto)}</span></button>`; }).join("")).join("")
@@ -298,12 +309,17 @@ $("#v-gastos").addEventListener("click", (e) => {
   const t = e.target.closest("button"); if (!t) return;
   if (t.dataset.mes) { mesLista = moverMes(mesLista, +t.dataset.mes); return pintarGastos(); }
   if (t.dataset.ir2) return ir(t.dataset.ir2);
+  // Gasto olvidado de un mes pasado: Inicio con la fecha ya puesta en el último día de ese mes.
+  if ("agregar" in t.dataset) { reg.fecha = `${mesLista}-${String(diasDelMes(mesLista)).padStart(2, "0")}`; return ir("inicio"); }
   if (t.dataset.gasto) editarGasto(t.dataset.gasto);
 });
 
 function editarGasto(id) {
   const g = datos.gastos.find((x) => x.id === id), it = item(g.itemId) || { emoji: "❔", nombre: "Item borrado" };
   abrirHoja(`<h2>${it.emoji} ${esc(it.nombre)}</h2>
+    <p class="etq">En qué fue</p><select id="h-item">
+      ${item(g.itemId) ? "" : `<option value="">❔ Item borrado</option>`}
+      ${datos.categorias.map((c) => { const its = datos.items.filter((i) => i.categoriaId === c.id && (!i.oculto || i.id === g.itemId)); return its.length ? `<optgroup label="${esc(c.nombre)}">${its.map((i) => `<option value="${i.id}" ${i.id === g.itemId ? "selected" : ""}>${i.emoji} ${esc(i.nombre)}</option>`).join("")}</optgroup>` : ""; }).join("")}</select>
     <p class="etq">Monto (S/)</p><input type="number" id="h-monto" inputmode="decimal" step="0.01" min="0" value="${(g.monto / 100).toFixed(2)}">
     <p class="etq">Fecha</p><input type="date" id="h-fecha" value="${g.fecha}" max="${hoyISO()}">
     <p class="error" id="h-err"></p>
@@ -311,7 +327,15 @@ function editarGasto(id) {
   $("#h-ok").onclick = () => {
     const monto = Math.round(parseFloat($("#h-monto").value) * 100);
     if (!monto || monto < 0) { $("#h-err").textContent = "Escribe un monto válido."; return; }
-    g.monto = monto; g.fecha = $("#h-fecha").value || g.fecha;
+    const f = $("#h-fecha").value;
+    if (f > hoyISO()) { $("#h-err").textContent = "La fecha no puede ser después de hoy."; return; }
+    const nuevo = item($("#h-item").value);
+    if (nuevo && nuevo.id !== g.itemId) {
+      const viejo = item(g.itemId); if (viejo) viejo.usos = Math.max(0, viejo.usos - 1);
+      nuevo.usos++; g.itemId = nuevo.id; g.categoriaId = nuevo.categoriaId;
+    }
+    g.monto = monto; g.fecha = f || g.fecha;
+    mesLista = claveMes(g.fecha);
     guardarDatos(); cerrarHoja(); pintar();
   };
   $("#h-borrar").onclick = () => {

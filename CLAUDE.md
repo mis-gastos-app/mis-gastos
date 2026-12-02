@@ -1,6 +1,6 @@
 # Mis gastos — app personal de gastos
 
-Proyecto personal, **sin relación con Gavia Fit**. App web instalable en el celular (PWA): HTML + CSS + JavaScript sin
+Proyecto personal e independiente. App web instalable en el celular (PWA): HTML + CSS + JavaScript sin
 dependencias ni compilación. Los datos se guardan solo en el teléfono (`localStorage`, clave `misgastos-v1`).
 
 La dueña no es programadora: hablar en español claro, respuestas cortas, mostrar opciones con una recomendación.
@@ -10,7 +10,7 @@ Nada de herramientas de pago. Sin Python (usar Node).
 | Archivo | Qué es |
 |---|---|
 | `index.html` | Estructura y barra de abajo (Inicio, Gastos, Resumen, Ajustes) |
-| `estilos.css` | Look: fondo gris clarito, recuadros champán suave, letras de Gavia Fit (Bodoni, Cormorant, Syne, Manrope, Inter) |
+| `estilos.css` | Look: fondo gris clarito, recuadros champán suave, letras Bodoni, Cormorant, Syne, Manrope, Inter) |
 | `app.js` | Todo el funcionamiento |
 | `datos.js` | Categorías e items iniciales (sacados de su Excel «Presupuesto Mensual»), colores del Resumen y emojis |
 | `sw.js` | Funciona sin internet. **Al cambiar cualquier archivo, subir `VERSION`** para que el celular reciba la mejora |

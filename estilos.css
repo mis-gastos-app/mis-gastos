@@ -30,7 +30,7 @@ button { cursor: pointer; border: 0; background: none; }
 #app { max-width: 480px; margin: 0 auto; padding: calc(14px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom)); }
 [hidden] { display: none !important; }
 
-.marca { font-family: var(--f-logo); font-style: italic; font-size: 15px; color: var(--rosa-fuerte); margin: 0; }
+.marca { font-family: var(--f-titulo); font-style: italic; font-weight: 600; font-size: 19px; letter-spacing: .01em; color: var(--rosa-fuerte); margin: 0; -webkit-font-smoothing: antialiased; }
 h1, h2 { font-family: var(--f-titulo); font-weight: 600; margin: 0; }
 h1 { font-size: 30px; }
 h2 { font-size: 22px; margin: 22px 0 8px; }

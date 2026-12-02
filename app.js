@@ -159,7 +159,7 @@ function pintarInicio() {
   const montoTxt = reg.monto ? "S/ " + reg.monto : "S/ 0";
 
   $("#v-inicio").innerHTML = `
-    <p class="marca">mis gastos</p>
+    <p class="marca">Mis gastos</p>
     <div class="cab"><h1 style="text-transform:capitalize">${nombreMes(m)}</h1>
       <span class="monto">${soles(gastado)}${pres ? ` <span class="tenue">de ${soles(pres)}</span>` : ""}</span></div>
     ${pres ? `<div class="progreso"><i style="width:${pct}%;background-size:${pct ? (10000 / pct).toFixed(1) : 100}% 100%"></i></div>
@@ -439,7 +439,7 @@ function comparacion(lista) {
 // ───────── AJUSTES ─────────
 function pintarAjustes() {
   const { soles: s, dolares: d, tc } = datos.ingresos, total = presupuestoTotal();
-  $("#v-ajustes").innerHTML = `<p class="marca">mis gastos</p><h1>Ajustes</h1>
+  $("#v-ajustes").innerHTML = `<p class="marca">Mis gastos</p><h1>Ajustes</h1>
     <h2>Tus ingresos del mes</h2>
     <p class="texto-ayuda" style="margin-top:0">Lo que ganas cada mes. Llena solo las monedas en las que te pagan.</p>
     <p class="etq">En soles</p>

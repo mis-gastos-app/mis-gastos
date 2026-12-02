@@ -32,5 +32,4 @@ Nada de herramientas de pago. Sin Python (usar Node).
 - **Principal: GitHub Pages** (usuario neutro `mis-gastos-app`, repo público `mis-gastos`, rama `main`, raíz):
   https://mis-gastos-app.github.io/mis-gastos/ — para publicar: subir `VERSION` en `sw.js`, commit y `git push`
   (GitHub CLI en `C:\Program Files\GitHub CLI\gh.exe`, ya autorizado). Tarda ~1 minuto en verse.
-- Copia anterior en Netlify (pone un sello en cuentas gratis): https://mis-gastos-vlt13.netlify.app
-  (`.netlify/state.json`, ignorado por git). Ya no se actualiza.
+- La copia anterior en Netlify se borró (la cuenta de Netlify de la dueña sigue existiendo, vacía).

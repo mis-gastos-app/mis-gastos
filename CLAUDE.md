@@ -25,6 +25,12 @@ Nada de herramientas de pago. Sin Python (usar Node).
 - Ingresos del mes en soles y/o dólares; el tipo de cambio se trae solo una vez al día de ExchangeRate-API
   (gratis, referencial). La SBS/BCRP/SUNAT no permiten leerlos desde el navegador (CORS).
 - Dinero en céntimos enteros; tipo de cambio en milésimas.
+- Gastos en dólares: botones «S/ Soles | $ Dólares» sobre el monto en Inicio. El gasto guarda `usd` y `tc` (el del día)
+  y `monto` queda en soles (usd × tc), así totales y gráficos siguen en soles. En la lista se ve el soles y debajo el $.
+  Al editar se puede cambiar moneda y tipo de cambio.
+- Lo escrito en el buscador no se pierde: al abrir una categoría sale «＋ Guardar «Cepillo» dentro de Belleza»
+  (crea el item con ese nombre y lo elige). Ella necesita siempre el detalle (peine, tinte…), nunca solo la categoría.
+- Sin zoom por doble toque (`touch-action: manipulation`): teclear «11» hacía zoom. Pellizcar sí funciona.
 - `?demo` en la dirección muestra datos inventados sin tocar los reales (`#inicio`, `#buscar`, `#nuevo`, `#gastos`,
   `#resumen`, `#detalle`, `#ajustes`).
 

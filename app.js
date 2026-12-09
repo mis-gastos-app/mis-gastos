@@ -28,10 +28,15 @@ function datosDemo() {
     const x = it(n); x.usos++;
     d.gastos.push({ id: nuevoId(), itemId: x.id, categoriaId: x.categoriaId, monto: Math.round(soles * 10) * 10, fecha, creado: Date.now() + d.gastos.length });
   };
+  const addUSD = (n, usd, fecha) => { // ejemplo de gasto pagado en dólares
+    if (fecha > hoy) return;
+    const x = it(n); x.usos++;
+    d.gastos.push({ id: nuevoId(), itemId: x.id, categoriaId: x.categoriaId, usd, tc: d.ingresos.tc, monto: aSoles(usd, d.ingresos.tc), fecha, creado: Date.now() + d.gastos.length });
+  };
   for (let n = 5; n >= 0; n--) {
     const m = moverMes(mes0, -n), dias = diasDelMes(m), f = (dia) => `${m}-${String(Math.min(dia, dias)).padStart(2, "0")}`;
     const r = (a, b) => a + azar() * (b - a), dia = () => 1 + Math.floor(azar() * dias);
-    add("Renta", 900, f(1)); add("Smart Fit", 120, f(3)); add("Spotify", 20, f(5)); add("Luz", r(70, 95), f(12));
+    add("Renta", 900, f(1)); add("Smart Fit", 120, f(3)); addUSD("Spotify", 599, f(5)); add("Luz", r(70, 95), f(12));
     add("Agua", r(35, 45), f(14)); add("Celular", 50, f(8)); add("Psicóloga", 120, f(10)); add("Maestría", 350, f(15));
     for (let s = 0; s < 4; s++) add("Mercado", r(80, 140), f(2 + s * 7));
     for (let i = 0; i < 6 + n % 3; i++) add("Taxi", r(9, 18), f(dia()));
@@ -103,6 +108,10 @@ function infoTC() {
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") actualizarTC(); });
 const dolares = (c) => "$ " + (c / 100).toLocaleString("en-US", { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 });
+// Gastos en dólares: se guarda lo que pagaste en dólares (usd) y el tipo de cambio de ese momento (tc).
+// «monto» siempre queda en soles (usd × tc), así todos los totales y gráficos siguen sumando en soles.
+function aSoles(usd, tc) { return Math.round((usd * tc) / 1000); }
+const tcTxt = (tc) => (tc / 1000).toFixed(3);
 // Los colores siguen siempre el orden de la paleta (así un cambio de paleta llega también a datos ya guardados).
 datos.categorias.forEach((c, i) => (c.color = COLORES[i % COLORES.length]));
 guardarDatos();
@@ -122,7 +131,17 @@ document.querySelector(".barra").addEventListener("click", (e) => { const b = e.
 function pintar() { ({ inicio: pintarInicio, gastos: pintarGastos, resumen: pintarResumen, ajustes: pintarAjustes })[vista](); }
 
 // ───────── INICIO ─────────
-const reg = { itemId: null, monto: "", fecha: hoyISO(), busqueda: "", catAbierta: null, todas: false };
+const reg = { itemId: null, monto: "", moneda: "PEN", fecha: hoyISO(), busqueda: "", catAbierta: null, todas: false };
+const simbolo = () => (reg.moneda === "USD" ? "$ " : "S/ ");
+// Debajo del monto en dólares: cuánto es en soles con el tipo de cambio de hoy.
+function equivalente() {
+  if (reg.moneda !== "USD") return "";
+  const tc = datos.ingresos.tc;
+  if (!tc) return `<span style="color:var(--alerta)">Falta el tipo de cambio: ponlo en Ajustes</span>`;
+  const [ent, dec = ""] = reg.monto.split(".");
+  const c = Number(ent || 0) * 100 + Number((dec + "00").slice(0, 2));
+  return `${c ? "≈ " + soles(aSoles(c, tc)) + " · " : ""}a S/ ${tcTxt(tc)} por dólar`;
+}
 
 function frecuentes() {
   const usados = activos().filter((i) => i.usos > 0).sort((a, b) => b.usos - a.usos);
@@ -160,7 +179,7 @@ function pintarInicio() {
   const cats = categoriasOrdenadas();
   const visibles = reg.todas ? cats : cats.slice(0, 8);
   const abierta = reg.catAbierta && cat(reg.catAbierta);
-  const montoTxt = reg.monto ? "S/ " + reg.monto : "S/ 0";
+  const montoTxt = simbolo() + (reg.monto || "0");
 
   $("#v-inicio").innerHTML = `
     <p class="marca">Mis gastos</p>
@@ -187,13 +206,18 @@ function pintarInicio() {
     <p class="etq">Categorías</p>
     <div class="cats">${visibles.map((c) => `<button class="cat-b ${reg.catAbierta === c.id ? "si" : ""}" data-cat="${c.id}"><span class="em">${c.emoji}</span><span>${esc(c.nombre)}</span></button>`).join("")}</div>
     ${cats.length > 8 ? `<button class="ver-todas" data-todas>${reg.todas ? "Ver menos" : `Ver todas (${cats.length})`}</button>` : ""}
-    ${abierta ? `<div class="panel-cat"><div class="chips">
+    ${abierta ? `<div class="panel-cat">${escritoSinItem() ? `<button class="crear-aqui" data-crear-aqui="${abierta.id}">＋ Guardar «${esc(nombreBonito(reg.busqueda))}» dentro de ${esc(abierta.nombre)}</button>
+      <p class="etq" style="margin-top:10px">O elige uno que ya existe</p>` : ""}<div class="chips">
       ${activos().filter((i) => i.categoriaId === abierta.id).sort((a, b) => b.usos - a.usos)
         .map(chipItem).join("")}
       <button class="chip mas" data-crear-en="${abierta.id}">+ Nuevo en ${esc(abierta.nombre)}</button>
       <button class="chip mas" data-editar-cat="${abierta.id}">✏️ Editar o borrar</button></div></div>` : ""}
 
-    <div class="pantalla-monto"><span class="monto ${reg.monto ? "" : "vacio"}">${montoTxt}</span></div>
+    <div class="moneda-sel">
+      <button class="${reg.moneda === "PEN" ? "si" : ""}" data-moneda="PEN">S/ Soles</button>
+      <button class="${reg.moneda === "USD" ? "si" : ""}" data-moneda="USD">$ Dólares</button></div>
+    <div class="pantalla-monto"><span class="monto ${reg.monto ? "" : "vacio"}">${montoTxt}</span>
+      <p class="equivalente" id="equiv">${equivalente()}</p></div>
     <div class="fecha ${reg.fecha === hoyISO() ? "" : "otro"}">
       <button class="pil ${reg.fecha === hoyISO() ? "si" : ""}" data-dia="0">Hoy</button>
       <button class="pil ${reg.fecha === ayerISO() ? "si" : ""}" data-dia="1">Ayer</button>
@@ -204,6 +228,22 @@ function pintarInicio() {
     <button class="guardar" data-guardar>Guardar</button>
     <p class="error" id="err"></p>`;
   pintarResultados();
+}
+
+// Lo escrito en el buscador que todavía no es un item: al abrir una categoría se puede guardar ahí
+// con ese mismo nombre (así el gasto queda como «Cepillo» dentro de Belleza, no solo «Belleza»).
+const nombreBonito = (t) => { t = t.trim(); return t ? t[0].toUpperCase() + t.slice(1) : ""; };
+function escritoSinItem() {
+  const q = reg.busqueda.trim();
+  return q && !activos().some((i) => normal(i.nombre) === normal(q));
+}
+function crearAqui(catId) {
+  const nombre = nombreBonito(reg.busqueda);
+  const n = { id: nuevoId(), nombre, emoji: cat(catId).emoji, categoriaId: catId, usos: 0 };
+  datos.items.push(n); guardarDatos();
+  Object.assign(reg, { itemId: n.id, busqueda: "", catAbierta: null });
+  pintarInicio();
+  aviso(`«${nombre}» creado dentro de ${cat(catId).nombre}`);
 }
 
 function notaIngresos() {
@@ -242,9 +282,11 @@ $("#v-inicio").addEventListener("click", (e) => {
   if (d.cat) { reg.catAbierta = reg.catAbierta === d.cat ? null : d.cat; return pintarInicio(); }
   if ("todas" in d) { reg.todas = !reg.todas; return pintarInicio(); }
   if (d.crear !== undefined) return editarItem(null, { nombre: d.crear });
-  if (d.crearEn) return editarItem(null, { categoriaId: d.crearEn });
+  if (d.crearEn) return editarItem(null, { categoriaId: d.crearEn, nombre: reg.busqueda.trim() });
+  if (d.crearAqui) return crearAqui(d.crearAqui);
   if (d.editarCat) return editarCategoria(d.editarCat);
   if (d.editarItem) return editarItem(d.editarItem);
+  if (d.moneda) { reg.moneda = d.moneda; return pintarInicio(); }
   if (d.dia) { reg.fecha = d.dia === "1" ? ayerISO() : hoyISO(); return pintarInicio(); }
   if (d.k) return tecla(d.k);
   if ("guardar" in d) return guardarGasto();
@@ -262,8 +304,9 @@ function tecla(k) {
   }
   reg.monto = m;
   const el = $(".pantalla-monto .monto");
-  el.textContent = m ? "S/ " + m : "S/ 0";
+  el.textContent = simbolo() + (m || "0");
   el.classList.toggle("vacio", !m);
+  $("#equiv").innerHTML = equivalente();
   $("#err").textContent = "";
 }
 
@@ -271,16 +314,20 @@ function guardarGasto() {
   const err = $("#err");
   const it = reg.itemId && item(reg.itemId);
   const [ent, dec = ""] = reg.monto.split(".");
-  const monto = Number(ent || 0) * 100 + Number((dec + "00").slice(0, 2));
-  if (!it) { err.textContent = "Elige en qué gastaste (busca o toca un item)."; return; }
-  if (!monto) { err.textContent = "Escribe cuánto gastaste."; return; }
+  const escrito = Number(ent || 0) * 100 + Number((dec + "00").slice(0, 2));
+  if (!it) { err.textContent = reg.busqueda.trim() ? `Toca «Crear» o una categoría para guardar «${nombreBonito(reg.busqueda)}».` : "Elige en qué gastaste (busca o toca un item)."; return; }
+  if (!escrito) { err.textContent = "Escribe cuánto gastaste."; return; }
+  const enDolares = reg.moneda === "USD", tc = datos.ingresos.tc;
+  if (enDolares && !tc) { err.textContent = "Aún no hay tipo de cambio (¿sin internet?). Escríbelo en Ajustes."; return; }
+  const monto = enDolares ? aSoles(escrito, tc) : escrito;
   const g = { id: nuevoId(), itemId: it.id, categoriaId: it.categoriaId, monto, fecha: reg.fecha, creado: Date.now() };
+  if (enDolares) Object.assign(g, { usd: escrito, tc });
   datos.gastos.push(g);
   it.usos++;
   guardarDatos();
   Object.assign(reg, { itemId: null, monto: "", busqueda: "", catAbierta: null });
   pintarInicio();
-  aviso(`Guardado: ${it.emoji} ${it.nombre} · ${soles(monto)}${g.fecha === hoyISO() ? "" : " · " + fechaCorta(g.fecha)}`, () => {
+  aviso(`Guardado: ${it.emoji} ${it.nombre} · ${enDolares ? dolares(escrito) + " (" + soles(monto) + ")" : soles(monto)}${g.fecha === hoyISO() ? "" : " · " + fechaCorta(g.fecha)}`, () => {
     datos.gastos = datos.gastos.filter((x) => x.id !== g.id);
     it.usos = Math.max(0, it.usos - 1);
     guardarDatos(); pintar();
@@ -302,7 +349,7 @@ function pintarGastos() {
     (mesLista < mesActual() ? `<button class="agregar-mes" data-agregar>＋ Agregar un gasto de ${nombreMes(mesLista)}</button>` : "") +
     (lista.length ? `<div class="tarjeta" style="display:flex;justify-content:space-between"><span class="tenue">${lista.length} gasto${lista.length === 1 ? "" : "s"}</span><span class="monto">${soles(suma(lista))}</span></div>` +
       Object.entries(porDia).map(([f, gs]) => `<div class="dia"><span>${new Date(f + "T12:00").toLocaleDateString("es-PE", { weekday: "long", day: "numeric", month: "long" })}</span><span>${soles(suma(gs))}</span></div>` +
-        gs.map((g) => { const it = item(g.itemId) || { emoji: "❔", nombre: "Item borrado" }; return `<button class="fila" data-gasto="${g.id}"><span class="em">${it.emoji}</span><span>${esc(it.nombre)}<small>${esc(cat(g.categoriaId).nombre)}</small></span><span class="monto">${soles(g.monto)}</span></button>`; }).join("")).join("")
+        gs.map((g) => { const it = item(g.itemId) || { emoji: "❔", nombre: "Item borrado" }; return `<button class="fila" data-gasto="${g.id}"><span class="em">${it.emoji}</span><span>${esc(it.nombre)}<small>${esc(cat(g.categoriaId).nombre)}</small></span><span class="monto">${soles(g.monto)}${g.usd ? `<small>${dolares(g.usd)}</small>` : ""}</span></button>`; }).join("")).join("")
       : `<div class="vacio-msj"><span class="em">🌸</span>No hay gastos en ${nombreMes(mesLista)}.<br><br><button class="boton" data-ir2="inicio">Anotar un gasto</button></div>`);
 }
 $("#v-gastos").addEventListener("click", (e) => {
@@ -320,13 +367,27 @@ function editarGasto(id) {
     <p class="etq">En qué fue</p><select id="h-item">
       ${item(g.itemId) ? "" : `<option value="">❔ Item borrado</option>`}
       ${datos.categorias.map((c) => { const its = datos.items.filter((i) => i.categoriaId === c.id && (!i.oculto || i.id === g.itemId)); return its.length ? `<optgroup label="${esc(c.nombre)}">${its.map((i) => `<option value="${i.id}" ${i.id === g.itemId ? "selected" : ""}>${i.emoji} ${esc(i.nombre)}</option>`).join("")}</optgroup>` : ""; }).join("")}</select>
-    <p class="etq">Monto (S/)</p><input type="number" id="h-monto" inputmode="decimal" step="0.01" min="0" value="${(g.monto / 100).toFixed(2)}">
+    <p class="etq">Moneda</p><select id="h-moneda"><option value="PEN" ${g.usd ? "" : "selected"}>S/ Soles</option><option value="USD" ${g.usd ? "selected" : ""}>$ Dólares</option></select>
+    <p class="etq">Monto</p><input type="number" id="h-monto" inputmode="decimal" step="0.01" min="0" value="${((g.usd || g.monto) / 100).toFixed(2)}">
+    <div id="h-tc-caja" ${g.usd ? "" : "hidden"}><p class="etq">Tipo de cambio (S/ por dólar)</p>
+      <input type="number" id="h-tc" inputmode="decimal" step="0.001" min="0" value="${g.tc || datos.ingresos.tc ? tcTxt(g.tc || datos.ingresos.tc) : ""}">
+      <p class="texto-ayuda" id="h-equiv" style="margin:6px 0 0;font-size:12px"></p></div>
     <p class="etq">Fecha</p><input type="date" id="h-fecha" value="${g.fecha}" max="${hoyISO()}">
     <p class="error" id="h-err"></p>
     <div class="acciones"><button class="boton peligro" id="h-borrar">Borrar</button><button class="boton" id="h-ok">Guardar</button></div>`);
+  const leer = () => ({ usd: $("#h-moneda").value === "USD", c: Math.round(parseFloat($("#h-monto").value) * 100), tc: Math.round(parseFloat($("#h-tc").value) * 1000) });
+  const verEquiv = () => {
+    const v = leer();
+    $("#h-tc-caja").hidden = !v.usd;
+    $("#h-equiv").textContent = v.usd && v.c > 0 && v.tc > 0 ? "En soles: " + soles(aSoles(v.c, v.tc)) : "";
+  };
+  ["h-moneda", "h-monto", "h-tc"].forEach((id) => ($("#" + id).oninput = $("#" + id).onchange = verEquiv));
+  verEquiv();
   $("#h-ok").onclick = () => {
-    const monto = Math.round(parseFloat($("#h-monto").value) * 100);
-    if (!monto || monto < 0) { $("#h-err").textContent = "Escribe un monto válido."; return; }
+    const v = leer();
+    if (!v.c || v.c < 0) { $("#h-err").textContent = "Escribe un monto válido."; return; }
+    if (v.usd && !(v.tc > 0)) { $("#h-err").textContent = "Escribe el tipo de cambio."; return; }
+    const monto = v.usd ? aSoles(v.c, v.tc) : v.c;
     const f = $("#h-fecha").value;
     if (f > hoyISO()) { $("#h-err").textContent = "La fecha no puede ser después de hoy."; return; }
     const nuevo = item($("#h-item").value);
@@ -335,6 +396,7 @@ function editarGasto(id) {
       nuevo.usos++; g.itemId = nuevo.id; g.categoriaId = nuevo.categoriaId;
     }
     g.monto = monto; g.fecha = f || g.fecha;
+    if (v.usd) Object.assign(g, { usd: v.c, tc: v.tc }); else { delete g.usd; delete g.tc; }
     mesLista = claveMes(g.fecha);
     guardarDatos(); cerrarHoja(); pintar();
   };

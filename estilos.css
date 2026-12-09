@@ -167,3 +167,18 @@ body.con-sello .aviso { bottom: calc(138px + env(safe-area-inset-bottom)); }
 
 /* Franja fija bajo la hora y la batería del iPhone: lo que se desliza pasa por debajo y no se ve borroso. */
 .tapa { position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: var(--fondo); z-index: 15; }
+
+/* Elegir moneda del gasto (soles o dólares) */
+.moneda-sel { display: flex; justify-content: center; gap: 6px; margin: 22px 0 0; }
+.moneda-sel button { border: 1px solid var(--borde); background: var(--tarjeta); color: var(--tenue); border-radius: 999px; padding: 6px 14px; font: 500 13px var(--f-texto); }
+.moneda-sel button.si { background: var(--champan); color: var(--texto); border-color: #E3D6C2; }
+.moneda-sel + .pantalla-monto { margin-top: 8px; }
+.equivalente { margin: 2px 0 0; min-height: 16px; font: 500 12px var(--f-texto); color: var(--tenue); }
+.fila .monto small { text-align: right; font-weight: 500; }
+
+/* Sin zoom por doble toque (al teclear «11» el celular lo tomaba como doble toque).
+   Pellizcar para agrandar sigue funcionando. */
+html, body, button, input, select, label { touch-action: manipulation; }
+
+/* Guardar lo escrito en el buscador dentro de la categoría abierta */
+.crear-aqui { display: block; width: 100%; padding: 12px 14px; border-radius: 14px; border: 1px solid #F2B8CD; background: #FBE3EC; color: var(--rosa-fuerte); font: 600 14px var(--f-texto); text-align: left; }

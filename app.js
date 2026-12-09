@@ -56,6 +56,11 @@ const cat = (id) => datos.categorias.find((c) => c.id === id) || { id, nombre: "
 const item = (id) => datos.items.find((i) => i.id === id);
 // Items borrados quedan «ocultos»: no salen en la app, pero los gastos ya anotados conservan su nombre.
 const activos = () => datos.items.filter((i) => !i.oculto);
+// Tercer nivel opcional: un item puede ir «dentro» de otro (Belleza › Maquillaje › Labial) con padreId.
+const hijos = (id) => activos().filter((i) => i.padreId === id);
+const padre = (it) => (it && it.padreId ? item(it.padreId) : null);
+// Texto chiquito debajo del nombre: «Maquillaje · Belleza» o solo «Belleza».
+const ruta = (it) => { const p = padre(it); return (p ? p.nombre + " · " : "") + cat(it.categoriaId).nombre; };
 const chipItem = (it) => `<button class="chip ${it.id === reg.itemId ? "si" : ""}" data-item="${it.id}">${it.emoji} ${esc(it.nombre)}</button>`;
 
 // ───────── Fechas y dinero (dinero en céntimos) ─────────
@@ -78,6 +83,68 @@ const guardarDatos = () => localStorage.setItem(CLAVE, JSON.stringify(datos));
 // Antes había un solo «presupuesto» en soles: pasa a ser el ingreso en soles.
 if (!datos.ingresos) datos.ingresos = { soles: datos.presupuesto || null, dolares: null, tc: null };
 delete datos.presupuesto;
+// Detalles de Maquillaje que pidió la dueña (una sola vez; después se editan desde la app).
+if (!datos.semillaDetalles) {
+  const maq = datos.items.find((i) => !i.oculto && i.nombre === "Maquillaje");
+  if (maq && !datos.items.some((i) => i.padreId === maq.id))
+    for (const [nombre, emoji] of [["Labial", "💄"], ["Brillo labial", "💋"], ["Delineador de ojos", "👁️"], ["Sombras", "🎨"], ["Organizador de brochas", "🖌️"]])
+      datos.items.push({ id: nuevoId(), nombre, emoji, categoriaId: maq.categoriaId, padreId: maq.id, usos: 0 });
+  datos.semillaDetalles = true;
+}
+// «Compras» era muy general (decisión de la dueña): pasa a «Ropa y accesorios» y nace «Tecnología».
+// Temu y Bazar se ocultan (eran tiendas, no cosas); sus gastos ya anotados se quedan en el historial.
+if (!datos.repartoCompras) {
+  const c = datos.categorias.find((x) => x.id === "compras");
+  if (c && c.nombre === "Compras") {
+    Object.assign(c, { nombre: "Ropa y accesorios", emoji: "👗" });
+    if (!datos.categorias.some((x) => x.id === "tecnologia")) datos.categorias.push({ id: "tecnologia", nombre: "Tecnología", emoji: "📱" });
+    for (const it of datos.items.filter((i) => i.categoriaId === "compras")) {
+      if (it.nombre === "Accesorios de celular") {
+        it.categoriaId = "tecnologia";
+        datos.gastos.filter((g) => g.itemId === it.id).forEach((g) => (g.categoriaId = "tecnologia"));
+      }
+      if (it.nombre === "Temu" || it.nombre === "Bazar") it.oculto = true;
+    }
+    for (const [cid, nombre, emoji] of [["compras", "Zapatos", "👟"], ["compras", "Carteras", "👜"], ["compras", "Accesorios", "💍"], ["tecnologia", "Audífonos", "🎧"], ["tecnologia", "Cargador", "🔌"]])
+      if (!datos.items.some((i) => !i.oculto && i.nombre === nombre)) datos.items.push({ id: nuevoId(), nombre, emoji, categoriaId: cid, usos: 0 });
+  }
+  datos.repartoCompras = true;
+}
+// «Ropa deportiva» va dentro de Entrenamiento (pedido de la dueña). Entrenamiento puede ser una categoría
+// o un item; si no existe, va a la categoría de deporte («Gym y baile»). Sus gastos se mueven con él.
+if (!datos.ropaDeportiva) {
+  const rd = datos.items.find((i) => !i.oculto && normal(i.nombre) === "ropa deportiva");
+  if (rd) {
+    const cEnt = datos.categorias.find((c) => normal(c.nombre) === "entrenamiento");
+    const iEnt = datos.items.find((i) => !i.oculto && i.id !== rd.id && normal(i.nombre) === "entrenamiento");
+    if (cEnt) Object.assign(rd, { categoriaId: cEnt.id, padreId: null });
+    else if (iEnt) Object.assign(rd, { categoriaId: iEnt.categoriaId, padreId: iEnt.padreId || iEnt.id });
+    else if (datos.categorias.some((c) => c.id === "deporte")) Object.assign(rd, { categoriaId: "deporte", padreId: null });
+    datos.items.filter((i) => i.padreId === rd.id).forEach((h) => (h.categoriaId = rd.categoriaId));
+    datos.gastos.filter((g) => g.itemId === rd.id || datos.items.some((h) => h.id === g.itemId && h.padreId === rd.id)).forEach((g) => (g.categoriaId = rd.categoriaId));
+  }
+  datos.ropaDeportiva = true;
+}
+// «Ropa» con sus detalles adentro (pedido de la dueña): Ropa interior, Casacas, Polos… La ropa deportiva queda fuera.
+if (!datos.ropaDetalles) {
+  let ropa = datos.items.find((i) => !i.oculto && !i.padreId && normal(i.nombre) === "ropa");
+  if (!ropa) { ropa = { id: nuevoId(), nombre: "Ropa", emoji: "👗", categoriaId: datos.categorias.some((c) => c.id === "compras") ? "compras" : "otros", usos: 0 }; datos.items.push(ropa); }
+  const ri = datos.items.find((i) => !i.oculto && normal(i.nombre) === "ropa interior");
+  if (ri) Object.assign(ri, { padreId: ropa.id, categoriaId: ropa.categoriaId });
+  for (const [nombre, emoji] of [["Ropa interior", "🩱"], ["Casacas", "🧥"], ["Polos", "👕"], ["Blusas", "👚"], ["Pantalones", "👖"], ["Vestidos", "👗"], ["Faldas", "👗"], ["Medias", "🧦"], ["Pijamas", "🛌"]])
+    if (!datos.items.some((i) => !i.oculto && normal(i.nombre) === normal(nombre)))
+      datos.items.push({ id: nuevoId(), nombre, emoji, categoriaId: ropa.categoriaId, padreId: ropa.id, usos: 0 });
+  datos.ropaDetalles = true;
+}
+// «Colador de yogurt» va en Regalos (pedido de la dueña); sus gastos ya anotados se mueven con él.
+if (!datos.coladorRegalos) {
+  const col = datos.items.find((i) => !i.oculto && normal(i.nombre) === "colador de yogurt");
+  if (col && datos.categorias.some((c) => c.id === "regalos")) {
+    Object.assign(col, { categoriaId: "regalos", padreId: null });
+    datos.gastos.filter((g) => g.itemId === col.id).forEach((g) => (g.categoriaId = "regalos"));
+  }
+  datos.coladorRegalos = true;
+}
 // Ingresos del mes en soles: soles + dólares × tipo de cambio (tc en milésimas: 3.750 → 3750).
 function presupuestoTotal() {
   const { soles: s, dolares: d, tc } = datos.ingresos;
@@ -196,9 +263,10 @@ function pintarInicio() {
     </div>
 
     ${elegido ? `<div class="elegido"><span class="em">${elegido.emoji}</span><div><b>${esc(elegido.nombre)}</b>
-      <small>${esc(cat(elegido.categoriaId).emoji + " " + cat(elegido.categoriaId).nombre)}</small></div>
+      <small>${esc(cat(elegido.categoriaId).emoji + " " + ruta(elegido))}</small></div>
       <button class="quitar" data-editar-item="${elegido.id}" aria-label="Editar o borrar" style="margin-left:auto;font-size:17px">✏️</button>
-      <button class="quitar" data-quitar aria-label="Quitar" style="margin-left:0">×</button></div>` : ""}
+      <button class="quitar" data-quitar aria-label="Quitar" style="margin-left:0">×</button></div>
+      ${panelDetalle(elegido)}` : ""}
 
     <p class="etq">Lo que más usas</p>
     <div class="chips">${frecuentes().map(chipItem).join("")}</div>
@@ -208,8 +276,8 @@ function pintarInicio() {
     ${cats.length > 8 ? `<button class="ver-todas" data-todas>${reg.todas ? "Ver menos" : `Ver todas (${cats.length})`}</button>` : ""}
     ${abierta ? `<div class="panel-cat">${escritoSinItem() ? `<button class="crear-aqui" data-crear-aqui="${abierta.id}">＋ Guardar «${esc(nombreBonito(reg.busqueda))}» dentro de ${esc(abierta.nombre)}</button>
       <p class="etq" style="margin-top:10px">O elige uno que ya existe</p>` : ""}<div class="chips">
-      ${activos().filter((i) => i.categoriaId === abierta.id).sort((a, b) => b.usos - a.usos)
-        .map(chipItem).join("")}
+      ${activos().filter((i) => i.categoriaId === abierta.id && !i.padreId).sort((a, b) => b.usos - a.usos)
+        .map((it) => hijos(it.id).length ? chipItem(it).replace("</button>", " ›</button>") : chipItem(it)).join("")}
       <button class="chip mas" data-crear-en="${abierta.id}">+ Nuevo en ${esc(abierta.nombre)}</button>
       <button class="chip mas" data-editar-cat="${abierta.id}">✏️ Editar o borrar</button></div></div>` : ""}
 
@@ -246,6 +314,15 @@ function crearAqui(catId) {
   aviso(`«${nombre}» creado dentro de ${cat(catId).nombre}`);
 }
 
+// Debajo del item elegido: sus detalles (si es Maquillaje → Labial, Sombras…) para especificar.
+function panelDetalle(el) {
+  const base = padre(el) || el, lista = hijos(base.id);
+  if (!lista.length && !el.padreId) return `<div class="detalle-caja"><button class="chip mas" data-crear-detalle="${base.id}">+ Agregar detalle dentro de ${esc(base.nombre)}</button></div>`;
+  return `<div class="detalle-caja"><p class="etq" style="margin:0 0 6px">¿Qué fue exactamente?</p><div class="chips">
+    ${lista.map((h) => `<button class="chip ${h.id === el.id ? "si" : ""}" data-item="${h.id}">${h.emoji} ${esc(h.nombre)}</button>`).join("")}
+    <button class="chip mas" data-crear-detalle="${base.id}">+ Agregar otro</button></div></div>`;
+}
+
 function notaIngresos() {
   const { soles: s, dolares: d, tc } = datos.ingresos;
   if (!d) return "";
@@ -261,7 +338,7 @@ function pintarResultados() {
   const res = buscar(q);
   const exacto = res.some((it) => normal(it.nombre) === normal(q));
   caja.innerHTML = `<div class="resultados">
-    ${res.map((it) => `<button class="res" data-item="${it.id}"><span class="em">${it.emoji}</span>${esc(it.nombre)}<span class="cat">${esc(cat(it.categoriaId).nombre)}</span></button>`).join("")}
+    ${res.map((it) => `<button class="res" data-item="${it.id}"><span class="em">${it.emoji}</span>${esc(it.nombre)}<span class="cat">${esc(ruta(it))}</span></button>`).join("")}
     ${exacto ? "" : `<button class="res crear" data-crear="${esc(q)}"><span class="em">＋</span>Crear «${esc(q)}»</button>`}</div>`;
 }
 
@@ -284,6 +361,7 @@ $("#v-inicio").addEventListener("click", (e) => {
   if (d.crear !== undefined) return editarItem(null, { nombre: d.crear });
   if (d.crearEn) return editarItem(null, { categoriaId: d.crearEn, nombre: reg.busqueda.trim() });
   if (d.crearAqui) return crearAqui(d.crearAqui);
+  if (d.crearDetalle) { const b = item(d.crearDetalle); return editarItem(null, { categoriaId: b.categoriaId, padreId: b.id }); }
   if (d.editarCat) return editarCategoria(d.editarCat);
   if (d.editarItem) return editarItem(d.editarItem);
   if (d.moneda) { reg.moneda = d.moneda; return pintarInicio(); }
@@ -316,6 +394,7 @@ function guardarGasto() {
   const [ent, dec = ""] = reg.monto.split(".");
   const escrito = Number(ent || 0) * 100 + Number((dec + "00").slice(0, 2));
   if (!it) { err.textContent = reg.busqueda.trim() ? `Toca «Crear» o una categoría para guardar «${nombreBonito(reg.busqueda)}».` : "Elige en qué gastaste (busca o toca un item)."; return; }
+  if (!it.padreId && hijos(it.id).length) { err.textContent = `Elige qué fue exactamente dentro de ${it.nombre} (o toca «+ Agregar otro»).`; return; }
   if (!escrito) { err.textContent = "Escribe cuánto gastaste."; return; }
   const enDolares = reg.moneda === "USD", tc = datos.ingresos.tc;
   if (enDolares && !tc) { err.textContent = "Aún no hay tipo de cambio (¿sin internet?). Escríbelo en Ajustes."; return; }
@@ -349,7 +428,7 @@ function pintarGastos() {
     (mesLista < mesActual() ? `<button class="agregar-mes" data-agregar>＋ Agregar un gasto de ${nombreMes(mesLista)}</button>` : "") +
     (lista.length ? `<div class="tarjeta" style="display:flex;justify-content:space-between"><span class="tenue">${lista.length} gasto${lista.length === 1 ? "" : "s"}</span><span class="monto">${soles(suma(lista))}</span></div>` +
       Object.entries(porDia).map(([f, gs]) => `<div class="dia"><span>${new Date(f + "T12:00").toLocaleDateString("es-PE", { weekday: "long", day: "numeric", month: "long" })}</span><span>${soles(suma(gs))}</span></div>` +
-        gs.map((g) => { const it = item(g.itemId) || { emoji: "❔", nombre: "Item borrado" }; return `<button class="fila" data-gasto="${g.id}"><span class="em">${it.emoji}</span><span>${esc(it.nombre)}<small>${esc(cat(g.categoriaId).nombre)}</small></span><span class="monto">${soles(g.monto)}${g.usd ? `<small>${dolares(g.usd)}</small>` : ""}</span></button>`; }).join("")).join("")
+        gs.map((g) => { const it = item(g.itemId) || { emoji: "❔", nombre: "Item borrado" }; return `<button class="fila" data-gasto="${g.id}"><span class="em">${it.emoji}</span><span>${esc(it.nombre)}<small>${esc(item(g.itemId) ? ruta(it) : cat(g.categoriaId).nombre)}</small></span><span class="monto">${soles(g.monto)}${g.usd ? `<small>${dolares(g.usd)}</small>` : ""}</span></button>`; }).join("")).join("")
       : `<div class="vacio-msj"><span class="em">🌸</span>No hay gastos en ${nombreMes(mesLista)}.<br><br><button class="boton" data-ir2="inicio">Anotar un gasto</button></div>`);
 }
 $("#v-gastos").addEventListener("click", (e) => {
@@ -366,7 +445,7 @@ function editarGasto(id) {
   abrirHoja(`<h2>${it.emoji} ${esc(it.nombre)}</h2>
     <p class="etq">En qué fue</p><select id="h-item">
       ${item(g.itemId) ? "" : `<option value="">❔ Item borrado</option>`}
-      ${datos.categorias.map((c) => { const its = datos.items.filter((i) => i.categoriaId === c.id && (!i.oculto || i.id === g.itemId)); return its.length ? `<optgroup label="${esc(c.nombre)}">${its.map((i) => `<option value="${i.id}" ${i.id === g.itemId ? "selected" : ""}>${i.emoji} ${esc(i.nombre)}</option>`).join("")}</optgroup>` : ""; }).join("")}</select>
+      ${datos.categorias.map((c) => { const its = datos.items.filter((i) => i.categoriaId === c.id && (!i.oculto || i.id === g.itemId)); return its.length ? `<optgroup label="${esc(c.nombre)}">${its.map((i) => `<option value="${i.id}" ${i.id === g.itemId ? "selected" : ""}>${i.emoji} ${padre(i) ? esc(padre(i).nombre) + " › " : ""}${esc(i.nombre)}</option>`).join("")}</optgroup>` : ""; }).join("")}</select>
     <p class="etq">Moneda</p><select id="h-moneda"><option value="PEN" ${g.usd ? "" : "selected"}>S/ Soles</option><option value="USD" ${g.usd ? "selected" : ""}>$ Dólares</option></select>
     <p class="etq">Monto</p><input type="number" id="h-monto" inputmode="decimal" step="0.01" min="0" value="${((g.usd || g.monto) / 100).toFixed(2)}">
     <div id="h-tc-caja" ${g.usd ? "" : "hidden"}><p class="etq">Tipo de cambio (S/ por dólar)</p>
@@ -613,12 +692,17 @@ function activarEmojis() {
 }
 
 function editarItem(id, previo = {}) {
-  const it = id ? item(id) : { nombre: previo.nombre ? previo.nombre[0].toUpperCase() + previo.nombre.slice(1) : "", emoji: "⭐", categoriaId: previo.categoriaId || reg.catAbierta || "" };
+  const it = id ? item(id) : { nombre: previo.nombre ? previo.nombre[0].toUpperCase() + previo.nombre.slice(1) : "", emoji: previo.padreId && item(previo.padreId) ? item(previo.padreId).emoji : "⭐", categoriaId: previo.categoriaId || reg.catAbierta || "", padreId: previo.padreId || null };
   let catSel = it.categoriaId;
+  const tieneHijos = id && hijos(id).length > 0;
+  // Opciones de «Va dentro de»: items de primer nivel de la categoría elegida (no él mismo).
+  const opcionesPadre = (c) => `<option value="">— Ninguno (va directo en la categoría) —</option>` +
+    activos().filter((i) => i.categoriaId === c && !i.padreId && i.id !== id).map((i) => `<option value="${i.id}" ${i.id === it.padreId ? "selected" : ""}>${i.emoji} ${esc(i.nombre)}</option>`).join("");
   abrirHoja(`<h2>${id ? "Editar item" : "Nuevo item"}</h2>
     <p class="etq">Nombre</p><input type="text" id="h-nom" value="${esc(it.nombre)}" placeholder="Rappi">
     <p class="etq">¿En qué categoría va?</p>
     <div class="chips" id="h-cats">${datos.categorias.map((c) => `<button type="button" class="chip ${c.id === catSel ? "si" : ""}" data-c="${c.id}">${c.emoji} ${esc(c.nombre)}</button>`).join("")}</div>
+    ${tieneHijos ? `<p class="texto-ayuda" style="font-size:12px">Tiene detalles adentro: ${hijos(id).map((h) => esc(h.nombre)).join(", ")}.</p>` : `<p class="etq">¿Va dentro de otro? (opcional)</p><select id="h-padre">${opcionesPadre(catSel)}</select>`}
     <p class="etq">Emoji</p>${selectorEmoji(it.emoji)}
     <p class="error" id="h-err"></p>
     <div class="acciones">${id ? `<button class="boton peligro" id="h-borrar">Borrar</button>` : `<button class="boton sec" id="h-no">Cancelar</button>`}<button class="boton" id="h-ok">${id ? "Guardar" : "Crear y elegir"}</button></div>`);
@@ -627,6 +711,7 @@ function editarItem(id, previo = {}) {
     const b = e.target.closest("[data-c]"); if (!b) return;
     catSel = b.dataset.c;
     document.querySelectorAll("#h-cats .chip").forEach((x) => x.classList.toggle("si", x === b));
+    if ($("#h-padre")) { it.padreId = null; $("#h-padre").innerHTML = opcionesPadre(catSel); }
   };
   $("#h-no") && ($("#h-no").onclick = cerrarHoja);
   $("#h-ok").onclick = () => {
@@ -635,12 +720,14 @@ function editarItem(id, previo = {}) {
     if (!catSel) { $("#h-err").textContent = "Elige una categoría."; return; }
     const repetido = activos().find((x) => x.id !== id && normal(x.nombre) === normal(nombre));
     if (repetido) { $("#h-err").textContent = `Ya existe «${repetido.nombre}» en ${cat(repetido.categoriaId).nombre}.`; return; }
-    if (id) Object.assign(it, { nombre, emoji, categoriaId: catSel });
-    else { const n = { id: nuevoId(), nombre, emoji, categoriaId: catSel, usos: 0 }; datos.items.push(n); reg.itemId = n.id; reg.busqueda = ""; }
+    const padreId = ($("#h-padre") && $("#h-padre").value) || null;
+    if (id) { Object.assign(it, { nombre, emoji, categoriaId: catSel, padreId }); hijos(id).forEach((h) => (h.categoriaId = catSel)); }
+    else { const n = { id: nuevoId(), nombre, emoji, categoriaId: catSel, padreId, usos: 0 }; datos.items.push(n); reg.itemId = n.id; reg.busqueda = ""; }
     guardarDatos(); cerrarHoja(); pintar();
   };
   if (id) $("#h-borrar").onclick = () => {
 
+    if (hijos(id).length) { $("#h-err").textContent = `Primero borra o mueve sus detalles (${hijos(id).map((h) => h.nombre).join(", ")}).`; return; }
     const n = datos.gastos.filter((g) => g.itemId === id).length;
     if (!confirm(n ? `¿Borrar «${it.nombre}»? Ya no saldrá para elegir. Sus ${n} gasto${n === 1 ? "" : "s"} anotado${n === 1 ? "" : "s"} se mantienen en tu historial.` : `¿Borrar «${it.nombre}»?`)) return;
     if (n) it.oculto = true; else datos.items = datos.items.filter((x) => x.id !== id);
@@ -651,11 +738,11 @@ function editarItem(id, previo = {}) {
 
 function editarCategoria(id) {
   const c = id ? cat(id) : { nombre: "", emoji: "⭐" };
-  const items = id ? activos().filter((i) => i.categoriaId === id) : [];
+  const items = id ? activos().filter((i) => i.categoriaId === id).sort((a, b) => ((padre(a) || a).nombre + (a.padreId ? "~" + a.nombre : "")).localeCompare((padre(b) || b).nombre + (b.padreId ? "~" + b.nombre : ""))) : [];
   abrirHoja(`<h2>${id ? `${c.emoji} ${esc(c.nombre)}` : "Nueva categoría"}</h2>
     <p class="etq">Nombre</p><input type="text" id="h-nom" value="${esc(c.nombre)}" placeholder="Mascotas">
     <p class="etq">Emoji</p>${selectorEmoji(c.emoji)}
-    ${id ? `<p class="etq">Items (toca uno para editarlo)</p><div class="chips">${items.map((i) => `<button type="button" class="chip" data-ei="${i.id}">${i.emoji} ${esc(i.nombre)}</button>`).join("")}
+    ${id ? `<p class="etq">Items (toca uno para editarlo)</p><div class="chips">${items.map((i) => `<button type="button" class="chip" data-ei="${i.id}">${i.emoji} ${padre(i) ? esc(padre(i).nombre) + " › " : ""}${esc(i.nombre)}</button>`).join("")}
       <button type="button" class="chip mas" data-nuevo>+ Nuevo item</button></div>` : ""}
     <p class="error" id="h-err"></p>
     <div class="acciones"><button class="boton sec" id="h-no">Cerrar</button><button class="boton" id="h-ok">Guardar</button></div>`);

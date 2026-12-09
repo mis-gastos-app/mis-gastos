@@ -30,6 +30,14 @@ Nada de herramientas de pago. Sin Python (usar Node).
   Al editar se puede cambiar moneda y tipo de cambio.
 - Lo escrito en el buscador no se pierde: al abrir una categoría sale «＋ Guardar «Cepillo» dentro de Belleza»
   (crea el item con ese nombre y lo elige). Ella necesita siempre el detalle (peine, tinte…), nunca solo la categoría.
+- Tercer nivel opcional: un item puede tener `padreId` (Belleza › Maquillaje › Labial). Al elegir un item con detalles
+  sale «¿Qué fue exactamente?» y es obligatorio elegir uno o «+ Agregar otro». El gasto guarda el detalle; abajo se ve
+  «Maquillaje · Belleza». En el panel de categoría solo salen los de primer nivel (con ›). Semilla: detalles de Maquillaje.
+- «Compras» se repartió (decisión de la dueña): ahora «Ropa y accesorios» (mismo id `compras`) + nueva «Tecnología»;
+  Temu y Bazar ocultos. «Ropa deportiva» va dentro de Entrenamiento (categoría o item; si no hay, «Gym y baile»).
+  «Ropa» (en Ropa y accesorios) tiene detalles: Ropa interior, Casacas, Polos, Blusas, Pantalones, Vestidos, Faldas, Medias, Pijamas.
+  Migraciones de una vez con banderas `semillaDetalles`, `repartoCompras`, `ropaDeportiva`, `ropaDetalles` y `coladorRegalos`
+  («Colador de yogurt» → Regalos).
 - Sin zoom por doble toque (`touch-action: manipulation`): teclear «11» hacía zoom. Pellizcar sí funciona.
 - `?demo` en la dirección muestra datos inventados sin tocar los reales (`#inicio`, `#buscar`, `#nuevo`, `#gastos`,
   `#resumen`, `#detalle`, `#ajustes`).

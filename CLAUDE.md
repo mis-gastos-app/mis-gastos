@@ -36,8 +36,9 @@ Nada de herramientas de pago. Sin Python (usar Node).
 - «Compras» se repartió (decisión de la dueña): ahora «Ropa y accesorios» (mismo id `compras`) + nueva «Tecnología»;
   Temu y Bazar ocultos. «Ropa deportiva» va dentro de Entrenamiento (categoría o item; si no hay, «Gym y baile»).
   «Ropa» (en Ropa y accesorios) tiene detalles: Ropa interior, Casacas, Polos, Blusas, Pantalones, Vestidos, Faldas, Medias, Pijamas.
-  Migraciones de una vez con banderas `semillaDetalles`, `repartoCompras`, `ropaDeportiva`, `ropaDetalles` y `coladorRegalos`
-  («Colador de yogurt» → Regalos).
+  Migraciones de una vez con banderas `semillaDetalles`, `repartoCompras`, `ropaDeportiva`, `ropaDetalles`, `coladorRegalos`
+  («Colador de yogurt» → Regalos) y `bellezaDetalles` (Skin care › Ácido hialurónico, CeraVe, Niacinamida;
+  Cuidado corporal › Crema corporal [antes «Crema»], Cepillo corporal).
 - Sin zoom por doble toque (`touch-action: manipulation`): teclear «11» hacía zoom. Pellizcar sí funciona.
 - `?demo` en la dirección muestra datos inventados sin tocar los reales (`#inicio`, `#buscar`, `#nuevo`, `#gastos`,
   `#resumen`, `#detalle`, `#ajustes`).

@@ -145,6 +145,32 @@ if (!datos.coladorRegalos) {
   }
   datos.coladorRegalos = true;
 }
+// Belleza (pedido de la dueña): Skin care con sus cremas de cara adentro; «Crema» pasa a «Crema corporal»
+// y va con «Cepillo corporal» (cepillo en seco) dentro de un nuevo «Cuidado corporal». Los gastos se conservan.
+if (!datos.bellezaDetalles) {
+  const bel = datos.categorias.some((c) => c.id === "belleza") ? "belleza" : null;
+  const buscarIt = (n) => datos.items.find((i) => !i.oculto && normal(i.nombre) === normal(n));
+  const asegurar = (nombre, emoji, categoriaId, padreId = null) => {
+    let it = buscarIt(nombre);
+    if (!it) { it = { id: nuevoId(), nombre, emoji, categoriaId, padreId, usos: 0 }; datos.items.push(it); }
+    return it;
+  };
+  if (bel) {
+    const skin = asegurar("Skin care", "🧴", bel);
+    for (const [n, e] of [["Ácido hialurónico", "💧"], ["CeraVe", "🧴"], ["Niacinamida", "✨"]]) {
+      const h = asegurar(n, e, skin.categoriaId, skin.id);
+      Object.assign(h, { categoriaId: skin.categoriaId, padreId: skin.id });
+    }
+    const corp = asegurar("Cuidado corporal", "🛁", bel);
+    const crema = buscarIt("Crema corporal") || buscarIt("Crema");
+    if (crema) Object.assign(crema, { nombre: "Crema corporal", categoriaId: corp.categoriaId, padreId: corp.id });
+    else asegurar("Crema corporal", "🧴", corp.categoriaId, corp.id);
+    const cep = asegurar("Cepillo corporal", "🪮", corp.categoriaId, corp.id);
+    Object.assign(cep, { categoriaId: corp.categoriaId, padreId: corp.id });
+    datos.gastos.forEach((g) => { const it = item(g.itemId); if (it && (it.padreId === corp.id || it.padreId === skin.id)) g.categoriaId = it.categoriaId; });
+  }
+  datos.bellezaDetalles = true;
+}
 // Ingresos del mes en soles: soles + dólares × tipo de cambio (tc en milésimas: 3.750 → 3750).
 function presupuestoTotal() {
   const { soles: s, dolares: d, tc } = datos.ingresos;

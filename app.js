@@ -801,7 +801,20 @@ function aviso(txt, deshacer) {
 }
 
 // Funciona sin internet una vez instalada.
-if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js");
+// Actualización automática: el navegador busca una versión nueva cada vez que abres o vuelves a la app,
+// sin usar copias viejas guardadas. Cuando llega, la app se recarga sola (si no estás anotando un gasto).
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((r) => {
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") r.update().catch(() => {}); });
+  });
+  let habia = !!navigator.serviceWorker.controller, recargado = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!habia) { habia = true; return; } // primera instalación: no hace falta recargar
+    if (recargado) return;
+    if (reg.monto || reg.itemId) { aviso("Hay una versión nueva de la app: se verá la próxima vez que la abras"); return; }
+    recargado = true; location.reload();
+  });
+}
 
 // Vistas de ejemplo para revisar el diseño: ?demo#inicio, #buscar, #nuevo, #gastos, #resumen, #detalle, #ajustes
 const pedido = DEMO ? location.hash.slice(1) : "";

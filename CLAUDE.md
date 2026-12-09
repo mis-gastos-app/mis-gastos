@@ -39,6 +39,8 @@ Nada de herramientas de pago. Sin Python (usar Node).
   Migraciones de una vez con banderas `semillaDetalles`, `repartoCompras`, `ropaDeportiva`, `ropaDetalles`, `coladorRegalos`
   («Colador de yogurt» → Regalos) y `bellezaDetalles` (Skin care › Ácido hialurónico, CeraVe, Niacinamida;
   Cuidado corporal › Crema corporal [antes «Crema»], Cepillo corporal).
+- Actualización sola: sw.js pide los archivos con `cache: "no-cache"`, se registra con `updateViaCache: "none"`, busca
+  versión nueva al volver a la app y recarga sola (salvo si está anotando un gasto). Igual hay que subir `VERSION`.
 - Sin zoom por doble toque (`touch-action: manipulation`): teclear «11» hacía zoom. Pellizcar sí funciona.
 - `?demo` en la dirección muestra datos inventados sin tocar los reales (`#inicio`, `#buscar`, `#nuevo`, `#gastos`,
   `#resumen`, `#detalle`, `#ajustes`).

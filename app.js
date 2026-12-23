@@ -49,6 +49,7 @@ function datosDemo() {
     if (n % 3 === 1) { add("Cine", 30, f(dia())); add("Salidas a bailar", 60, f(dia())); add("Regalo", 80, f(dia())); }
     add("Skin care", r(40, 90), f(dia()));
   }
+  d.gastos.forEach((g) => { if (g.usd || ["Mercado", "Ropa", "Skin care", "Sushi"].includes(d.items.find((i) => i.id === g.itemId).nombre)) g.tarjeta = true; });
   return d;
 }
 
@@ -204,6 +205,13 @@ const dolares = (c) => "$ " + (c / 100).toLocaleString("en-US", { minimumFractio
 // Gastos en dólares: se guarda lo que pagaste en dólares (usd) y el tipo de cambio de ese momento (tc).
 // «monto» siempre queda en soles (usd × tc), así todos los totales y gráficos siguen sumando en soles.
 function aSoles(usd, tc) { return Math.round((usd * tc) / 1000); }
+// Gastos pagados con tarjeta de crédito: llevan «tarjeta: true» (sin eso, es efectivo o débito).
+// El total se da por moneda, porque el banco cobra aparte los soles y los dólares.
+const conTarjeta = (lista) => lista.filter((g) => g.tarjeta);
+function totalTarjeta(lista) {
+  const l = conTarjeta(lista), s = suma(l.filter((g) => !g.usd)), d = l.reduce((t, g) => t + (g.usd || 0), 0);
+  return d ? (s ? soles(s) + " + " : "") + dolares(d) : soles(s);
+}
 const tcTxt = (tc) => (tc / 1000).toFixed(3);
 // Los colores siguen siempre el orden de la paleta (así un cambio de paleta llega también a datos ya guardados).
 datos.categorias.forEach((c, i) => (c.color = COLORES[i % COLORES.length]));
@@ -214,7 +222,7 @@ navigator.storage?.persist?.();
 // ───────── Navegación ─────────
 let vista = "inicio";
 function ir(v) {
-  vista = v;
+  vista = v; marcando = false;
   document.querySelectorAll(".vista").forEach((s) => (s.hidden = s.id !== "v-" + v));
   document.querySelectorAll(".barra button").forEach((b) => b.classList.toggle("activo", b.dataset.ir === v));
   pintar();
@@ -224,7 +232,7 @@ document.querySelector(".barra").addEventListener("click", (e) => { const b = e.
 function pintar() { ({ inicio: pintarInicio, gastos: pintarGastos, resumen: pintarResumen, ajustes: pintarAjustes })[vista](); }
 
 // ───────── INICIO ─────────
-const reg = { itemId: null, monto: "", moneda: "PEN", fecha: hoyISO(), busqueda: "", catAbierta: null, todas: false };
+const reg = { itemId: null, monto: "", moneda: "PEN", tarjeta: false, fecha: hoyISO(), busqueda: "", catAbierta: null, todas: false };
 const simbolo = () => (reg.moneda === "USD" ? "$ " : "S/ ");
 // Debajo del monto en dólares: cuánto es en soles con el tipo de cambio de hoy.
 function equivalente() {
@@ -319,6 +327,9 @@ function pintarInicio() {
         <input type="date" id="fecha" value="${reg.fecha}" max="${hoyISO()}"></label></div>
     <div class="teclado">${["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0"].map((k) => `<button class="tecla" data-k="${k}">${k}</button>`).join("")}
       <button class="tecla" data-k="borrar" aria-label="Borrar"><svg viewBox="0 0 24 24"><path d="M9 5h11v14H9l-6-7z"/><path d="M12 9l5 6M17 9l-5 6"/></svg></button></div>
+    <div class="moneda-sel pago-sel">
+      <button class="${reg.tarjeta ? "" : "si"}" data-pago="efectivo">💵 Efectivo o débito</button>
+      <button class="${reg.tarjeta ? "si" : ""}" data-pago="tarjeta">💳 Tarjeta de crédito</button></div>
     <button class="guardar" data-guardar>Guardar</button>
     <p class="error" id="err"></p>`;
   pintarResultados();
@@ -391,6 +402,7 @@ $("#v-inicio").addEventListener("click", (e) => {
   if (d.editarCat) return editarCategoria(d.editarCat);
   if (d.editarItem) return editarItem(d.editarItem);
   if (d.moneda) { reg.moneda = d.moneda; return pintarInicio(); }
+  if (d.pago) { reg.tarjeta = d.pago === "tarjeta"; return pintarInicio(); }
   if (d.dia) { reg.fecha = d.dia === "1" ? ayerISO() : hoyISO(); return pintarInicio(); }
   if (d.k) return tecla(d.k);
   if ("guardar" in d) return guardarGasto();
@@ -427,12 +439,13 @@ function guardarGasto() {
   const monto = enDolares ? aSoles(escrito, tc) : escrito;
   const g = { id: nuevoId(), itemId: it.id, categoriaId: it.categoriaId, monto, fecha: reg.fecha, creado: Date.now() };
   if (enDolares) Object.assign(g, { usd: escrito, tc });
+  if (reg.tarjeta) g.tarjeta = true;
   datos.gastos.push(g);
   it.usos++;
   guardarDatos();
   Object.assign(reg, { itemId: null, monto: "", busqueda: "", catAbierta: null });
   pintarInicio();
-  aviso(`Guardado: ${it.emoji} ${it.nombre} · ${enDolares ? dolares(escrito) + " (" + soles(monto) + ")" : soles(monto)}${g.fecha === hoyISO() ? "" : " · " + fechaCorta(g.fecha)}`, () => {
+  aviso(`Guardado${g.tarjeta ? " 💳" : ""}: ${it.emoji} ${it.nombre} · ${enDolares ? dolares(escrito) + " (" + soles(monto) + ")" : soles(monto)}${g.fecha === hoyISO() ? "" : " · " + fechaCorta(g.fecha)}`, () => {
     datos.gastos = datos.gastos.filter((x) => x.id !== g.id);
     it.usos = Math.max(0, it.usos - 1);
     guardarDatos(); pintar();
@@ -441,20 +454,28 @@ function guardarGasto() {
 
 // ───────── GASTOS (lista del mes) ─────────
 let mesLista = mesActual();
+let soloTarjeta = false; // ver solo lo pagado con tarjeta
+let marcando = false; // tocar un gasto lo marca o desmarca como pagado con tarjeta
 function navMes(m, attr) {
   return `<div class="mes-nav"><button data-${attr}="-1" aria-label="Mes anterior">‹</button>
     <h1>${nombreMes(m)} ${m.slice(0, 4)}</h1>
     <button data-${attr}="1" aria-label="Mes siguiente" ${m >= mesActual() ? "disabled style=\"opacity:.3\"" : ""}>›</button></div>`;
 }
 function pintarGastos() {
-  const lista = gastosDe(mesLista).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.creado - a.creado);
+  const todos = gastosDe(mesLista).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.creado - a.creado);
+  const lista = soloTarjeta && !marcando ? conTarjeta(todos) : todos;
   const porDia = {};
   for (const g of lista) (porDia[g.fecha] ||= []).push(g);
   $("#v-gastos").innerHTML = navMes(mesLista, "mes") +
-    (mesLista < mesActual() ? `<button class="agregar-mes" data-agregar>＋ Agregar un gasto de ${nombreMes(mesLista)}</button>` : "") +
-    (lista.length ? `<div class="tarjeta" style="display:flex;justify-content:space-between"><span class="tenue">${lista.length} gasto${lista.length === 1 ? "" : "s"}</span><span class="monto">${soles(suma(lista))}</span></div>` +
+    (mesLista < mesActual() && !marcando ? `<button class="agregar-mes" data-agregar>＋ Agregar un gasto de ${nombreMes(mesLista)}</button>` : "") +
+    (todos.length ? `<div class="tarjeta"><div class="linea-total"><span class="tenue">${todos.length} gasto${todos.length === 1 ? "" : "s"}</span><span class="monto">${soles(suma(todos))}</span></div>
+      <div class="linea-total"><span class="tenue">💵 Efectivo o débito</span><span class="monto">${soles(suma(todos) - suma(conTarjeta(todos)))}</span></div>
+      <div class="linea-total"><span class="tenue">💳 Con tarjeta</span><span class="monto">${totalTarjeta(todos)}</span></div></div>
+      ${marcando ? `<div class="marcar-caja"><span>Toca los gastos que pagaste con tarjeta 💳</span><button class="boton" data-marcar>Listo</button></div>`
+        : `<div class="chips" style="margin-top:10px"><button class="chip ${soloTarjeta ? "" : "si"}" data-ver="todos">Todos</button><button class="chip ${soloTarjeta ? "si" : ""}" data-ver="tarjeta">💳 Solo tarjeta</button><button class="chip mas" data-marcar>Marcar varios</button></div>`}
+      ${lista.length ? "" : `<p class="nota" style="text-align:center;margin-top:24px">Aún no marcaste gastos con tarjeta en ${nombreMes(mesLista)}. Toca «Marcar varios».</p>`}` +
       Object.entries(porDia).map(([f, gs]) => `<div class="dia"><span>${new Date(f + "T12:00").toLocaleDateString("es-PE", { weekday: "long", day: "numeric", month: "long" })}</span><span>${soles(suma(gs))}</span></div>` +
-        gs.map((g) => { const it = item(g.itemId) || { emoji: "❔", nombre: "Item borrado" }; return `<button class="fila" data-gasto="${g.id}"><span class="em">${it.emoji}</span><span>${esc(it.nombre)}<small>${esc(item(g.itemId) ? ruta(it) : cat(g.categoriaId).nombre)}</small></span><span class="monto">${soles(g.monto)}${g.usd ? `<small>${dolares(g.usd)}</small>` : ""}</span></button>`; }).join("")).join("")
+        gs.map((g) => { const it = item(g.itemId) || { emoji: "❔", nombre: "Item borrado" }; return `<button class="fila ${marcando && g.tarjeta ? "marcada" : ""}" data-gasto="${g.id}" ${marcando ? `aria-pressed="${!!g.tarjeta}"` : ""}><span class="em">${it.emoji}</span><span>${esc(it.nombre)}<small>${esc(item(g.itemId) ? ruta(it) : cat(g.categoriaId).nombre)}${g.tarjeta ? " · 💳 Tarjeta" : ""}</small></span><span class="monto">${soles(g.monto)}${g.usd ? `<small>${dolares(g.usd)}</small>` : ""}</span></button>`; }).join("")).join("")
       : `<div class="vacio-msj"><span class="em">🌸</span>No hay gastos en ${nombreMes(mesLista)}.<br><br><button class="boton" data-ir2="inicio">Anotar un gasto</button></div>`);
 }
 $("#v-gastos").addEventListener("click", (e) => {
@@ -463,6 +484,13 @@ $("#v-gastos").addEventListener("click", (e) => {
   if (t.dataset.ir2) return ir(t.dataset.ir2);
   // Gasto olvidado de un mes pasado: Inicio con la fecha ya puesta en el último día de ese mes.
   if ("agregar" in t.dataset) { reg.fecha = `${mesLista}-${String(diasDelMes(mesLista)).padStart(2, "0")}`; return ir("inicio"); }
+  if (t.dataset.ver) { soloTarjeta = t.dataset.ver === "tarjeta"; return pintarGastos(); }
+  if ("marcar" in t.dataset) { marcando = !marcando; return pintarGastos(); }
+  if (t.dataset.gasto && marcando) {
+    const g = datos.gastos.find((x) => x.id === t.dataset.gasto);
+    if (g.tarjeta) delete g.tarjeta; else g.tarjeta = true;
+    guardarDatos(); return pintarGastos();
+  }
   if (t.dataset.gasto) editarGasto(t.dataset.gasto);
 });
 
@@ -472,6 +500,7 @@ function editarGasto(id) {
     <p class="etq">En qué fue</p><select id="h-item">
       ${item(g.itemId) ? "" : `<option value="">❔ Item borrado</option>`}
       ${datos.categorias.map((c) => { const its = datos.items.filter((i) => i.categoriaId === c.id && (!i.oculto || i.id === g.itemId)); return its.length ? `<optgroup label="${esc(c.nombre)}">${its.map((i) => `<option value="${i.id}" ${i.id === g.itemId ? "selected" : ""}>${i.emoji} ${padre(i) ? esc(padre(i).nombre) + " › " : ""}${esc(i.nombre)}</option>`).join("")}</optgroup>` : ""; }).join("")}</select>
+    <p class="etq">Pagado con</p><select id="h-pago"><option value="">💵 Efectivo o débito</option><option value="tarjeta" ${g.tarjeta ? "selected" : ""}>💳 Tarjeta de crédito</option></select>
     <p class="etq">Moneda</p><select id="h-moneda"><option value="PEN" ${g.usd ? "" : "selected"}>S/ Soles</option><option value="USD" ${g.usd ? "selected" : ""}>$ Dólares</option></select>
     <p class="etq">Monto</p><input type="number" id="h-monto" inputmode="decimal" step="0.01" min="0" value="${((g.usd || g.monto) / 100).toFixed(2)}">
     <div id="h-tc-caja" ${g.usd ? "" : "hidden"}><p class="etq">Tipo de cambio (S/ por dólar)</p>
@@ -502,6 +531,7 @@ function editarGasto(id) {
     }
     g.monto = monto; g.fecha = f || g.fecha;
     if (v.usd) Object.assign(g, { usd: v.c, tc: v.tc }); else { delete g.usd; delete g.tc; }
+    if ($("#h-pago").value) g.tarjeta = true; else delete g.tarjeta;
     mesLista = claveMes(g.fecha);
     guardarDatos(); cerrarHoja(); pintar();
   };

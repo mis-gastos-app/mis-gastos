@@ -28,6 +28,8 @@ Nada de herramientas de pago. Sin Python (usar Node).
 - Gastos en dólares: botones «S/ Soles | $ Dólares» sobre el monto en Inicio. El gasto guarda `usd` y `tc` (el del día)
   y `monto` queda en soles (usd × tc), así totales y gráficos siguen en soles. En la lista se ve el soles y debajo el $.
   Al editar se puede cambiar moneda y tipo de cambio.
+- Pago con tarjeta de crédito: el gasto guarda `tarjeta: true` (sin eso = efectivo o débito). Se elige en Inicio, se cambia al
+  editar o con «Marcar varios» en Gastos, donde también sale el total con tarjeta (soles y $ aparte) y «Solo tarjeta».
 - Lo escrito en el buscador no se pierde: al abrir una categoría sale «＋ Guardar «Cepillo» dentro de Belleza»
   (crea el item con ese nombre y lo elige). Ella necesita siempre el detalle (peine, tinte…), nunca solo la categoría.
 - Tercer nivel opcional: un item puede tener `padreId` (Belleza › Maquillaje › Labial). Al elegir un item con detalles

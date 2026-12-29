@@ -172,6 +172,13 @@ if (!datos.bellezaDetalles) {
   }
   datos.bellezaDetalles = true;
 }
+// «Claude» (suscripción mensual) dentro de Servicios (pedido de la dueña). Si ya lo creó ella, no se toca.
+if (!datos.claudeServicios) {
+  const ser = datos.categorias.find((c) => c.id === "servicios") || datos.categorias.find((c) => normal(c.nombre) === "servicios");
+  if (ser && !datos.items.some((i) => !i.oculto && normal(i.nombre) === "claude"))
+    datos.items.push({ id: nuevoId(), nombre: "Claude", emoji: "🤖", categoriaId: ser.id, usos: 0 });
+  datos.claudeServicios = true;
+}
 // Ingresos del mes en soles: soles + dólares × tipo de cambio (tc en milésimas: 3.750 → 3750).
 function presupuestoTotal() {
   const { soles: s, dolares: d, tc } = datos.ingresos;

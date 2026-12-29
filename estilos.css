@@ -145,8 +145,8 @@ h2 { font-size: 22px; margin: 22px 0 8px; }
 .hoja-fondo { position: fixed; inset: 0; background: rgba(40, 20, 45, .45); display: flex; align-items: flex-end; justify-content: center; z-index: 20; }
 .hoja { background: var(--fondo); width: 100%; max-width: 480px; max-height: 88vh; overflow: auto; border-radius: 24px 24px 0 0; padding: 18px 16px calc(20px + env(safe-area-inset-bottom)); }
 .hoja h2 { margin-top: 0; }
-.emojis { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
-.emojis button { font-size: 22px; height: 40px; border-radius: 10px; }
+.emojis { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+.emojis button { padding: 0; font-size: 22px; height: 40px; border-radius: 10px; }
 .emojis button.si { background: var(--lila); }
 .acciones { display: flex; gap: 8px; margin-top: 18px; }
 .acciones .boton { flex: 1; }
@@ -191,3 +191,7 @@ html, body, button, input, select, label { touch-action: manipulation; }
 
 /* Tercer nivel: detalles del item elegido (Maquillaje → Labial, Sombras…) */
 .detalle-caja { margin: -4px 0 12px; padding: 10px 12px; border-radius: 14px; background: var(--champan); }
+
+/* Botones de las ventanas siempre a la vista: antes «Crear» quedaba escondido debajo de los emojis. */
+.hoja .acciones { position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom)); z-index: 2; margin: 18px -16px calc(-20px - env(safe-area-inset-bottom)); padding: 10px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--fondo); border-top: 1px solid var(--borde); }
+.hoja .error:not(:empty) { position: sticky; bottom: 46px; background: var(--fondo); padding: 8px 0; z-index: 1; }
